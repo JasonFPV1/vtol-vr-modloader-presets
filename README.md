@@ -24,7 +24,7 @@ Every pack is a single `.cmd` file: the code is at the top, its mod list is at t
 | U | Use | Enable only this pack's mods |
 | S | Stack | Add this pack's mods to the ones enabled now |
 | O | Overwrite | Save the mods enabled now as a pack (Enter = overwrite this pack) |
-| P | Preset Update | Rebuild the other packs in the same folder with this file's (newer) code, keeping their mod lists |
+| P | Preset Update | Rebuild the other packs in the same folder with this file's (newer) code, keeping their mod lists. Also tells you if a newer version is on GitHub (it never downloads anything itself) |
 | G | Generate | Save this pack's mod list as one line of text (`<name>.txt` + clipboard) to share |
 | I | Import | Paste a shared mod list line: replaces this pack's list (from `NewModloaderPreset` it makes a new pack) |
 

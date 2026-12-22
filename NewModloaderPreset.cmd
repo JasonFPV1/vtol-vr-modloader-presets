@@ -71,7 +71,7 @@ function Good($msg) { Write-Host $msg -ForegroundColor Green }
 function Head($msg) { Write-Host $msg -ForegroundColor Cyan }
 function Note($msg) { Write-Host $msg -ForegroundColor Yellow }
 
-$PresetVersion = "1.2.1"
+$PresetVersion = "1.2.2"
 if ($Host.UI.SupportsVirtualTerminal) { Write-Host ([char]27 + "[38;2;255;140;0mMod list: $SelfName" + [char]27 + "[0m") }
 else { Write-Host "Mod list: $SelfName" -ForegroundColor DarkYellow }
 $Host.UI.RawUI.WindowTitle = "Mod list: $SelfName"
@@ -173,6 +173,21 @@ if ($Action -eq "update") {
         $done++
     }
     Good ("SUCCESS: Updated {0} pack(s) to v{1}." -f $done, $PresetVersion)
+    # Is there a newer release on GitHub? Only TELLS you: nothing is downloaded or changed.
+    # Sends one plain web request to GitHub (no account, no data); silent when offline.
+    $ReleasesUrl = "https://github.com/JasonFPV1/vtol-vr-modloader-presets/releases/latest"
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/JasonFPV1/vtol-vr-modloader-presets/releases/latest" -TimeoutSec 5 -Headers @{ "User-Agent" = "NewModloaderPreset" }
+        $tag = "" + $rel.tag_name
+        if ($tag -match '^v?(\d{1,4}(\.\d{1,4}){1,3})$') {
+            if ([version]$Matches[1] -gt [version]$PresetVersion) {
+                Info ""
+                Note ("A newer version (v{0}) is available: {1}" -f $Matches[1], $ReleasesUrl)
+                Note "Download it there, replace NewModloaderPreset.cmd with it, then choose P in it."
+            } else { Info "You have the newest version." }
+        }
+    } catch { Info "Could not check GitHub for a newer version (offline?)." }
     exit 0
 }
 # ---------- Generate / Import: plain-text mod lists. Only pack files are read or written: no Steam, no Mod Loader ----------
@@ -540,10 +555,17 @@ try {
             foreach ($md in Get-ChildItem $f -Filter *_metadata.json -ErrorAction SilentlyContinue) {
                 $m = [regex]::Match((Get-Content $md.FullName -Raw), '"bundleName"\s*:\s*"([^"]*)"'); if ($m.Success) { return $m.Groups[1].Value }
             }
+            # some mods ship no item.json (e.g. Media Controls): ask Steam for the Workshop title
+            if (-not $TitleCache.ContainsKey("$id")) {
+                $TitleCache["$id"] = $null
+                try { $sd = Get-ItemDetails @("$id"); if ($sd -and $sd["$id"] -and $sd["$id"].result -eq 1) { $TitleCache["$id"] = ($sd["$id"].title -replace '[^\x20-\x7E]', '' -replace '<#|#>', '').Trim() } } catch { }
+            }
+            if ($TitleCache["$id"]) { return $TitleCache["$id"] }
             return "(no title found)"
         }
         return "(not installed)"
     }
+    $TitleCache = @{}
 
     # A pack file = this file's code + a mod list at the end (one mod per line)
     function Write-Pack($file, $wsIds, $locNames) {
