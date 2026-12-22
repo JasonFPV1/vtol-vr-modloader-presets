@@ -13,7 +13,7 @@ Every pack is a single `.cmd` file: the code is at the top, its mod list is at t
 ## Get started
 1. Download `NewModloaderPreset.zip` from **Releases** and extract it anywhere (for example a `ModPresets` folder).
 2. Tick the mods you want in the Mod Loader as usual, then close it.
-3. Double-click `NewModloaderPreset.cmd`, press **O** (Overwrite) and type a name. This creates `<name>.cmd`, your pack.
+3. Double-click `NewModloaderPreset.cmd`, press **O** (Overwrite) and type a name. This creates `<name>.cmd`, your pack. The pack will use the mods currently set to load on start in the VTOL VR Modloader.
    `NewModloaderPreset.cmd` itself always stays empty.
 
 ## Options
