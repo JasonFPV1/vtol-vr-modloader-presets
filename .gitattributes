@@ -1,2 +1,3 @@
-# .cmd packs MUST keep Windows (CRLF) line endings or they stop working
-*.cmd text eol=crlf
+# .cmd packs MUST keep Windows (CRLF) line endings or they stop working.
+# -text: git stores the file byte for byte, so the raw download keeps CRLF too.
+*.cmd -text
