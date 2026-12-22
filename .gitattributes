@@ -1,0 +1,2 @@
+# .cmd packs MUST keep Windows (CRLF) line endings or they stop working
+*.cmd text eol=crlf
