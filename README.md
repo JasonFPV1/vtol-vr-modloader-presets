@@ -50,7 +50,7 @@ Import only accepts Workshop ids, so nothing in the pasted text can run.
 ## Sharing pack files
 You can also send your pack's `.cmd` file to a friend. Because a `.cmd` file can run any code, **don't double-click a pack you received**:
 put it in the same folder as your own `NewModloaderPreset.cmd`, run yours and press **P**.
-The received pack is rebuilt with your trusted code and only its mod list is kept. Then it is safe to open.
+The received pack is rebuilt with your trusted code and only its mod list is kept. Do not use files from sources you do not trust.
 
 ## What it touches
 - Only the Mod Loader's own Load on Start setting (stored by Steam, the same way the Mod Loader saves it).
