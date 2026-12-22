@@ -39,8 +39,7 @@ When you Use a pack, it also:
 ## Sharing a mod list as text (safest)
 1. Run your pack and press **G**. You get one line like `VTMP1: 3265689427 3311107928 ...`
    in `<name>.txt` and on your clipboard.
-2. Post it anywhere: a Workshop description, Discord, a mission briefing.
-   (A VTOL VR mission description holds only 140 characters, about 12 mods.)
+2. Post it anywhere: a mission workshop description, Discord, etc.
 3. The other player runs their own `NewModloaderPreset.cmd`, presses **I**, pastes the line and names the pack.
    Then they run that pack with **U**.
 
