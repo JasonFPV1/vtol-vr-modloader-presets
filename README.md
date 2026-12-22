@@ -4,6 +4,8 @@ Save, load and share sets of **Load on Start** mods for the VTOL VR Mod Loader, 
 
 Every pack is a single `.cmd` file: the code is at the top, its mod list is at the bottom. No install, no other files.
 
+Getting started: https://youtu.be/Mb_ZjmB6sUQ
+
 ## Requirements
 - Windows
 - Steam running and logged in
