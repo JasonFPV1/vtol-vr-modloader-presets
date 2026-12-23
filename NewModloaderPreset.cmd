@@ -76,7 +76,7 @@ function Good($msg) { Write-Host $msg -ForegroundColor Green }
 function Head($msg) { Write-Host $msg -ForegroundColor Cyan }
 function Note($msg) { Write-Host $msg -ForegroundColor Yellow }
 
-$PresetVersion = "1.3.4"
+$PresetVersion = "1.3.5"
 if ($Host.UI.SupportsVirtualTerminal) { Write-Host ([char]27 + "[38;2;255;140;0mMod list: $SelfName" + [char]27 + "[0m") }
 else { Write-Host "Mod list: $SelfName" -ForegroundColor DarkYellow }
 $Host.UI.RawUI.WindowTitle = "Mod list: $SelfName"
@@ -891,7 +891,7 @@ try {
     # or deletes anything. If Steam's details can't be fetched, nothing is downloaded.
     if ($missing.Count) {
         Info ""
-        Head "These Workshop mods are not on this PC:"
+        Head "Mods missing from this PC (checking them on the Workshop):"
         foreach ($m in $missing) { Info ("  {0}  {1}" -f $m[0], $m[1]) }
         $allowed = @(); $gone = @()
         $details = Get-ItemDetails @($missing | ForEach-Object { $_[0] })
@@ -912,7 +912,7 @@ try {
         }
         if ($allowed.Count) {
             Info ""
-            Head "Steam Workshop items (VTOL VR Mod Loader) that can be downloaded:"
+            Head ("Mods missing from this PC that can be downloaded ({0} of {1}):" -f $allowed.Count, $missing.Count)
             foreach ($m in $allowed) {
                 $tag = if ($m[2]) { "  [$($m[3]), stays unticked]" } else { "" }
                 Info ("  {0}  {1}{2}   https://steamcommunity.com/sharedfiles/filedetails/?id={0}" -f $m[0], $m[1], $tag)
@@ -1023,7 +1023,11 @@ try {
         if ($was -ne $newLocal[$k]) { Info ("  {0}  local  {1}" -f ($(if ($newLocal[$k]) {"ON "} else {"off"})), $k) }
     }
     $total = @($newWs.Values | Where-Object { $_ }).Count + @($newLocal.Values | Where-Object { $_ }).Count
-    Note ("Preset '{0}': {1} Workshop + {2} local mods from the pack, {3} error(s). Mods enabled in total: {4}." -f $Name, $wantWs.Count, $wantLocal.Count, $errors, $total)
+    # Dependencies stay unticked but the Mod Loader loads them too: count them so the total isn't misleading.
+    $depCount = @($seen.Keys | Where-Object { -not $inPack.ContainsKey($_) -and -not ($newWs.Contains($_) -and $newWs[$_]) }).Count
+    $depText = if ($depCount) { " ticked + {0} dependenc{1} = {2} mods running" -f $depCount, $(if ($depCount -eq 1) { "y" } else { "ies" }), ($total + $depCount) }
+               elseif (-not $depOk) { " (plus any dependencies the Mod Loader loads with them)" } else { "" }
+    Note ("Preset '{0}': {1} Workshop + {2} local mods from the pack, {3} error(s). Mods enabled in total: {4}{5}." -f $Name, $wantWs.Count, $wantLocal.Count, $errors, $total, $depText)
 
     if ($DryRun) { Info "Dry run: nothing written."; Info $newText; exit 0 }
 
