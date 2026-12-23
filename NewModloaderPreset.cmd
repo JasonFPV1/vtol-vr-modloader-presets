@@ -74,18 +74,13 @@ function Good($msg) { Write-Host $msg -ForegroundColor Green }
 function Head($msg) { Write-Host $msg -ForegroundColor Cyan }
 function Note($msg) { Write-Host $msg -ForegroundColor Yellow }
 
-$PresetVersion = "1.3.2"
+$PresetVersion = "1.3.3"
 if ($Host.UI.SupportsVirtualTerminal) { Write-Host ([char]27 + "[38;2;255;140;0mMod list: $SelfName" + [char]27 + "[0m") }
 else { Write-Host "Mod list: $SelfName" -ForegroundColor DarkYellow }
 $Host.UI.RawUI.WindowTitle = "Mod list: $SelfName"
 Head "VTOL VR Mod Loader preset v$PresetVersion"
 # A dropped file always arrives as a full path; a plain word like "use" is never treated as a file.
 $Dropped = ($Action -match '[\\/]' -and (Test-Path -LiteralPath $Action -PathType Leaf))
-if (-not $Dropped) {
-    Write-Host "Tip: got a pack from someone else? Don't double-click it. Put it in this folder, then choose" -ForegroundColor DarkGray
-    Write-Host "     P (Preset Update) here: it is rebuilt with this file's own code, only its mod list is kept and" -ForegroundColor DarkGray
-    Write-Host "     any code in it is thrown away. Then it is safe to open it." -ForegroundColor DarkGray
-}
 # Rebuild a pack file: this file's code + only the clean mod lines of that file's list.
 # Returns @{ Ws; Loc; Bad } or $null if the file has no mod list (not a pack). Never runs that file.
 function Rebuild-Pack($in) {
@@ -187,6 +182,7 @@ if ($NewVer -and $Action -eq "update") {
         else {
             $resp = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 30 -Headers $Ua
             $zb = [byte[]]$resp.Content
+            if ($zb.Length -gt 1MB) { throw "the download is bigger than the release said" }
             Add-Type -AssemblyName System.IO.Compression
             $zip = New-Object IO.Compression.ZipArchive((New-Object IO.MemoryStream(,$zb)), [IO.Compression.ZipArchiveMode]::Read)
             $ent = @($zip.Entries)
