@@ -37,7 +37,7 @@ When you Use a pack, it also:
 - offers to update installed mods that have a newer Workshop version,
 - shows an error for local mods you don't have, or Workshop items that are removed, private, or friends-only from someone who is not your friend.
 
-Every run checks GitHub for a newer version of this tool and shows one red line if there is one. It never downloads anything itself.
+Every run checks GitHub for a newer version of this tool and shows one red line if there is one. Preset Update (P) installs it: it only takes NewModloaderPreset.zip from the latest release of this repository, checks the file (one plain-text .cmd, the same version number as the release) and replaces only the code part of your packs; every pack keeps its mod list.
 
 ## Sharing a mod list as text (safest)
 1. Run your pack and press **G**. You get one line like `VTMP1: 3265689427 3311107928 ...`

@@ -17,7 +17,8 @@ exit /b
 # this pack's mod list is at the bottom. No other files are needed.
 #   Use       = tick exactly the mods listed at the bottom of this file in the Mod Loader.
 #   Stack     = tick this file's mods too, keeping the mods ticked now (add packs together).
-#   Preset Update = rebuild older packs in the same folder with this file's code (their mod lists are kept).
+#   Preset Update = first installs a newer version from GitHub if there is one (checked, see below), then
+#               rebuilds older packs in the same folder with this file's code (their mod lists are kept).
 #   Generate  = write this pack's Workshop mods as one line of plain text ("VTMP1: id id id"), to <name>.txt
 #               and the clipboard. Safe to post anywhere (mission/Workshop description, Discord).
 #   Import    = paste such a line: it replaces this pack's mod list (the base file makes a new pack instead).
@@ -73,7 +74,7 @@ function Good($msg) { Write-Host $msg -ForegroundColor Green }
 function Head($msg) { Write-Host $msg -ForegroundColor Cyan }
 function Note($msg) { Write-Host $msg -ForegroundColor Yellow }
 
-$PresetVersion = "1.3.1"
+$PresetVersion = "1.3.2"
 if ($Host.UI.SupportsVirtualTerminal) { Write-Host ([char]27 + "[38;2;255;140;0mMod list: $SelfName" + [char]27 + "[0m") }
 else { Write-Host "Mod list: $SelfName" -ForegroundColor DarkYellow }
 $Host.UI.RawUI.WindowTitle = "Mod list: $SelfName"
@@ -155,15 +156,65 @@ elseif ($Action -in @("i", "import"))             { $Action = "import" }
 elseif ($Action -in @("r", "rip"))                { $Action = "rip" }
 else { if ($Foreign) { Fail "Type Use or Stack (got '$Action')." } else { Fail "Type Use, Stack, Overwrite, Preset Update, Generate, Import or Rip (U/S/O/P/G/I/R) (got '$Action')." } }
 
-# ---------- Newer version on GitHub? One red line, no question. Nothing is downloaded or changed. ----------
-# One plain web request to GitHub (no account, no data), at most 3 s; silent when offline.
+# ---------- Newer version on GitHub? ----------
+# Every run: one plain web request to GitHub (no account, no data), at most 3 s, silent when offline.
+# Other options only show one red line. Preset Update (P) installs it, after these checks:
+#   - only the file NewModloaderPreset.zip attached to the latest release of THIS repository, max 1 MB;
+#   - the zip holds exactly one file, NewModloaderPreset.cmd: plain ASCII, Windows line endings, a mod list
+#     marker, and the same version number as the release;
+#   - its batch part (the first lines) is identical to this file's, so the running window is not disturbed.
+# Only the code part of each pack is replaced; every pack keeps its own mod list.
+$RepoApi = "https://api.github.com/repos/JasonFPV1/vtol-vr-modloader-presets/releases/latest"
+$RepoDl  = "https://github.com/JasonFPV1/vtol-vr-modloader-presets/releases/download/"
+$RepoPage = "https://github.com/JasonFPV1/vtol-vr-modloader-presets/releases/latest"
+$Ua = @{ "User-Agent" = "NewModloaderPreset" }
+$NewVer = $null; $NewRel = $null
 try {
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/JasonFPV1/vtol-vr-modloader-presets/releases/latest" -TimeoutSec 3 -Headers @{ "User-Agent" = "NewModloaderPreset" }
-    if (("" + $rel.tag_name) -match '^v?(\d{1,4}(\.\d{1,4}){1,3})$' -and [version]$Matches[1] -gt [version]$PresetVersion) {
-        Write-Host ("Update available: v{0} at https://github.com/JasonFPV1/vtol-vr-modloader-presets/releases/latest" -f $Matches[1]) -ForegroundColor Red
-    }
+    $NewRel = Invoke-RestMethod -Uri $RepoApi -TimeoutSec 3 -Headers $Ua
+    if (("" + $NewRel.tag_name) -match '^v?(\d{1,4}(\.\d{1,4}){1,3})$' -and [version]$Matches[1] -gt [version]$PresetVersion) { $NewVer = $Matches[1] }
 } catch { }
+if ($NewVer -and $Action -ne "update") {
+    Write-Host ("Update available: v{0} at {1} (or choose P to install it)" -f $NewVer, $RepoPage) -ForegroundColor Red
+}
+if ($NewVer -and $Action -eq "update") {
+    $why = $null
+    try {
+        $asset = @($NewRel.assets | Where-Object { $_.name -eq "NewModloaderPreset.zip" }) | Select-Object -First 1
+        $url = if ($asset) { "" + $asset.browser_download_url } else { "" }
+        if (-not $url.StartsWith($RepoDl, [StringComparison]::Ordinal)) { $why = "the release has no NewModloaderPreset.zip from this repository" }
+        elseif ([int64]$asset.size -gt 1MB) { $why = "the download is too big" }
+        else {
+            $resp = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 30 -Headers $Ua
+            $zb = [byte[]]$resp.Content
+            Add-Type -AssemblyName System.IO.Compression
+            $zip = New-Object IO.Compression.ZipArchive((New-Object IO.MemoryStream(,$zb)), [IO.Compression.ZipArchiveMode]::Read)
+            $ent = @($zip.Entries)
+            if ($ent.Count -ne 1 -or $ent[0].FullName -ne "NewModloaderPreset.cmd" -or $ent[0].Length -gt 1MB) { $why = "the zip does not hold exactly one NewModloaderPreset.cmd" }
+            else {
+                $ms = New-Object IO.MemoryStream; $es = $ent[0].Open(); $es.CopyTo($ms); $es.Close()
+                $nb = $ms.ToArray(); $zip.Dispose()
+                $newText = [Text.Encoding]::ASCII.GetString($nb)
+                $hdrEnd = "---- PowerShell part below ---- #>"
+                $mine = [IO.File]::ReadAllText($Self)
+                $mh = $mine.IndexOf($hdrEnd); $nh = $newText.IndexOf($hdrEnd)
+                if (@($nb | Where-Object { $_ -gt 127 }).Count) { $why = "the new file is not plain ASCII" }
+                elseif (([regex]::Matches($newText, "`n")).Count -ne ([regex]::Matches($newText, "`r`n")).Count) { $why = "the new file has the wrong line endings" }
+                elseif ($newText.LastIndexOf("`n" + $ListMark) -lt 0) { $why = "the new file has no mod list marker" }
+                elseif (-not $newText.Contains("`$PresetVersion = `"$NewVer`"")) { $why = "the new file's version does not match the release" }
+                elseif ($mh -lt 0 -or $nh -lt 0 -or $mine.Substring(0, $mh) -ne $newText.Substring(0, $nh)) { $why = "its batch part changed, so it can't replace the running file" }
+                else {
+                    # This file first (its own list kept); the loop below then rebuilds the other packs with the new code.
+                    $newCode = $newText.Substring(0, $newText.LastIndexOf("`n" + $ListMark) + 1)
+                    [IO.File]::WriteAllText($Self, $newCode + $mine.Substring($mine.LastIndexOf("`n" + $ListMark) + 1), (New-Object Text.ASCIIEncoding))
+                    Good ("Installed v{0} from GitHub into '{1}'." -f $NewVer, $SelfName)
+                    $PresetVersion = $NewVer
+                }
+            }
+        }
+    } catch { $why = "the download failed (" + $_.Exception.Message + ")" }
+    if ($why) { Write-Host ("Update available: v{0}, but it was NOT installed: {1}. Get it from {2}" -f $NewVer, $why, $RepoPage) -ForegroundColor Red }
+}
 
 # ---------- Update: rebuild older packs in this folder with this file's code (keeps their mod lists) ----------
 if ($Action -eq "update") {
