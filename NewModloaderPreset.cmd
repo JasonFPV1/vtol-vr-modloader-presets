@@ -22,6 +22,8 @@ exit /b
 #               and the clipboard. Safe to post anywhere (mission/Workshop description, Discord).
 #   Import    = paste such a line: it replaces this pack's mod list (the base file makes a new pack instead).
 #               Only numbers are taken from the text, nothing in it can run. Neither touches Steam or the Mod Loader.
+#   Rip       = enable exactly the mods of the last multiplayer lobby you clicked in VTOL VR. Needs the mod
+#               "Mod Loader Queue Fix" (1.4.0+), which saves that lobby's mod list when you click a lobby.
 #   Overwrite = save the mods ticked right now into a pack file (<name>.cmd next to this one;
 #               press Enter at the name question to overwrite THIS file; NewModloaderPreset.cmd
 #               itself is never overwritten, it always makes a new pack).
@@ -35,7 +37,7 @@ exit /b
 #   The Mod Manager reads and writes it through Steam (SteamRemoteStorage). This file does the
 #   same, through the Mod Loader's own steam_api64.dll, so Steam Cloud stays in sync.
 #
-# Command line:  <pack>.cmd use  |  stack  |  overwrite [name]  |  update  |  generate  |  import   (add -DryRun to preview Use/Stack)
+# Command line:  <pack>.cmd use  |  stack  |  overwrite [name]  |  update  |  generate  |  import  |  rip   (add -DryRun to preview Use/Stack)
 
 param(
     [string]$Action = "",
@@ -71,7 +73,7 @@ function Good($msg) { Write-Host $msg -ForegroundColor Green }
 function Head($msg) { Write-Host $msg -ForegroundColor Cyan }
 function Note($msg) { Write-Host $msg -ForegroundColor Yellow }
 
-$PresetVersion = "1.2.2"
+$PresetVersion = "1.3.0"
 if ($Host.UI.SupportsVirtualTerminal) { Write-Host ([char]27 + "[38;2;255;140;0mMod list: $SelfName" + [char]27 + "[0m") }
 else { Write-Host "Mod list: $SelfName" -ForegroundColor DarkYellow }
 $Host.UI.RawUI.WindowTitle = "Mod list: $SelfName"
@@ -139,7 +141,8 @@ if (-not $Action) {
     if (-not $Foreign) { Note "  Preset Update - update the other packs in this folder to v$PresetVersion" }
     if (-not $Foreign) { Note "  Generate      - save this pack's mod list as shareable text (.txt + clipboard)" }
     if (-not $Foreign) { Note "  Import        - replace this pack's mod list with pasted mod list text" }
-    $q = if ($Foreign) { "Use or Stack Mod Preset?" } else { "Use, Stack, Overwrite, Preset Update, Generate or Import? (U/S/O/P/G/I)" }
+    if (-not $Foreign) { Note "  Rip           - enable only the mods of the last lobby you clicked in VTOL VR" }
+    $q = if ($Foreign) { "Use or Stack Mod Preset?" } else { "Use, Stack, Overwrite, Preset Update, Generate, Import or Rip? (U/S/O/P/G/I/R)" }
     $Action = Read-Host $q
 }
 $Action = $Action.Trim().ToLower()
@@ -149,7 +152,8 @@ elseif ($Action -in @("s", "stack", "add"))       { $Action = "stack" }
 elseif ($Action -in @("p", "preset update", "presetupdate", "update")) { $Action = "update" }
 elseif ($Action -in @("g", "generate"))           { $Action = "generate" }
 elseif ($Action -in @("i", "import"))             { $Action = "import" }
-else { if ($Foreign) { Fail "Type Use or Stack (got '$Action')." } else { Fail "Type Use, Stack, Overwrite, Preset Update, Generate or Import (U/S/O/P/G/I) (got '$Action')." } }
+elseif ($Action -in @("r", "rip"))                { $Action = "rip" }
+else { if ($Foreign) { Fail "Type Use or Stack (got '$Action')." } else { Fail "Type Use, Stack, Overwrite, Preset Update, Generate, Import or Rip (U/S/O/P/G/I/R) (got '$Action')." } }
 
 # ---------- Update: rebuild older packs in this folder with this file's code (keeps their mod lists) ----------
 if ($Action -eq "update") {
@@ -261,6 +265,41 @@ if ($Action -eq "import") {
     exit 0
 }
 
+# ---------- Rip: the mod list of the last lobby clicked in VTOL VR ----------
+# Mod Loader Queue Fix writes LastLobbyMods.json (next to the game's Player.log) when you click a lobby.
+# Its content comes from a stranger (the lobby host), so it is checked as strictly as a pasted Import line:
+# only the exact format is accepted, only Workshop ids are used, the lobby name is only displayed.
+# After that, R works like Use: same Steam checks, same Y/N before any download, same write.
+$Rip = $false
+$QueueFixId = "3858624076"
+if ($Action -eq "rip") {
+    if ($Foreign) { Fail "Rip is not possible on a dropped file." }
+    $ripFile = Join-Path $env:USERPROFILE "AppData\LocalLow\Boundless Dynamics, LLC\VTOLVR\LastLobbyMods.json"
+    if (-not (Test-Path -LiteralPath $ripFile -PathType Leaf)) {
+        Fail "No lobby mod list saved yet. Load the mod 'Mod Loader Queue Fix' (1.4.0 or newer), open the multiplayer lobby list in VTOL VR, click the lobby you want, close the game, then choose R again."
+    }
+    if ((Get-Item -LiteralPath $ripFile).Length -gt 4096) { Fail "The saved lobby mod list is too big to be real, refused." }
+    $rt = [IO.File]::ReadAllText($ripFile).Trim()
+    $rm = [regex]::Match($rt, '^\{"format":1,"savedUtc":"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ)","lobby":"([\x20-\x21\x23-\x5B\x5D-\x7E]{0,64})","hasList":(true|false),"ids":\[((\d{1,20})(,\d{1,20}){0,99})?\]\}$')
+    if (-not $rm.Success) { Fail "The saved lobby mod list is not in the expected format, refused. Click the lobby again in VTOL VR." }
+    $ripIds = @()
+    foreach ($t in ($rm.Groups[4].Value -split ',' | Where-Object { $_ })) { if ([uint64]::TryParse($t, [ref]$null) -and $t -ne "0" -and $ripIds -notcontains $t) { $ripIds += $t } }
+    $ripName = $rm.Groups[2].Value
+    $ripWhen = [DateTime]::ParseExact($rm.Groups[1].Value, "yyyy-MM-ddTHH:mm:ssZ", [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::AdjustToUniversal -bor [Globalization.DateTimeStyles]::AssumeUniversal)
+    $ripAge = [DateTime]::UtcNow - $ripWhen
+    Info ""
+    Head ("Last lobby clicked: '{0}', {1:yyyy-MM-dd HH:mm} ({2})" -f $ripName, $ripWhen.ToLocalTime(), $(if ($ripAge.TotalHours -lt 1) { "{0:N0} min ago" -f $ripAge.TotalMinutes } else { "{0:N1} hours ago" -f $ripAge.TotalHours }))
+    if ($rm.Groups[3].Value -eq "false") { Fail "That lobby's host sent no mod list (its Mod Loader is too old or it is not a modded lobby). Nothing was changed." }
+    if ($ripAge.TotalHours -gt 24) { Note "This list is more than a day old: the host may have changed mods since. Click the lobby again for a fresh list." }
+    if ($ripIds.Count) { Info ("It needs {0} Host Enforced Workshop mod(s); they are listed below once Steam is checked." -f $ripIds.Count) }
+    else { Info "It needs no Host Enforced mods: R will turn off your mods except Mod Loader Queue Fix." }
+    Note "R turns off every other mod you have enabled (save them first with Overwrite if you want them back later)."
+    Note "These mods were chosen by the lobby's host, a stranger: only download mods you trust."
+    $Rip = $true
+    $Action = "use"
+    $Name = "last lobby '$ripName'"
+}
+
 if ($Foreign -and $Action -eq "overwrite") { Fail "Overwrite is not possible on a dropped file. Run your own pack and choose Overwrite." }
 
 # The base file "NewModloaderPreset" is never overwritten: Overwrite from it always makes a new pack.
@@ -280,7 +319,7 @@ if ($Action -eq "overwrite") {
         Fail "'$Name.cmd' already exists and is not a mod pack, so it was not overwritten. Pick another name."
     }
     if ($Name -eq "NewModloaderPreset") { Fail "NewModloaderPreset is the empty base file and is never overwritten. Run it again and type a name for the new pack." }
-} else { $Name = [IO.Path]::GetFileNameWithoutExtension($ListFile) }
+} elseif (-not $Rip) { $Name = [IO.Path]::GetFileNameWithoutExtension($ListFile) }
 
 # ---------- 2. Safety: nothing that uses the settings may be running ----------
 $busy = Get-Process -ErrorAction SilentlyContinue |
@@ -756,8 +795,9 @@ try {
     }
 
     # ---------- USE: make the Mod Loader match the list at the end of this file ----------
-    $pack = Read-Pack $ListFile
-    if (-not $pack.Ws.Count -and -not $pack.Local.Count) { Fail "This pack has no mods in it yet. Choose Overwrite first to save your ticked mods into it." }
+    if ($Rip) { $pack = @{ Ws = @(); Local = @(); Bad = @() }; foreach ($i in $ripIds) { $pack.Ws += ,@($i, "") } }
+    else { $pack = Read-Pack $ListFile }
+    if (-not $Rip -and -not $pack.Ws.Count -and -not $pack.Local.Count) { Fail "This pack has no mods in it yet. Choose Overwrite first to save your ticked mods into it." }
     $errors = 0; $wantWs = @{}; $wantLocal = @{}
     foreach ($b in $pack.Bad) { Write-Host "ERROR: unreadable line in the mod list, skipped: $b" -ForegroundColor Red; $errors++ }
     # Item state flags (Steamworks EItemState): 1 subscribed, 4 installed, 8 needs update, 16 downloading, 32 download pending
@@ -891,7 +931,7 @@ try {
 
     # ---------- Offer to remove mods that are not on the Workshop at all from this pack ----------
     # Only for your own pack (not a dropped file), only pack mods (not dependencies), only after Y.
-    if ($gone.Count -and -not $Foreign -and -not $DryRun) {
+    if ($gone.Count -and -not $Foreign -and -not $Rip -and -not $DryRun) {
         Info ""
         Head "These mods in '$Name' can't be found on the Steam Workshop:"
         foreach ($g in $gone) { Info ("  {0}  {1}" -f $g[0], $g[1]) }
@@ -918,6 +958,13 @@ try {
         foreach ($d in Get-ChildItem $localModsDir -Directory) { if (-not $newLocal.Contains($d.Name)) { $newLocal[$d.Name] = $false } }
     }
     foreach ($k in $wantLocal.Keys) { $newLocal[$k] = $true }
+    if ($Rip) {
+        # Keep Mod Loader Queue Fix (Workshop or local copy) on, or the next lobby could not be grabbed.
+        $keptQf = $false
+        if ($curWs.Contains($QueueFixId) -and $curWs[$QueueFixId]) { $newWs[$QueueFixId] = $true; $keptQf = $true }
+        foreach ($k in @($curLocal.Keys)) { if ($curLocal[$k] -and $k -match 'QueueFix') { $newLocal[$k] = $true; $keptQf = $true } }
+        if (-not $keptQf) { Note "Note: Mod Loader Queue Fix is not enabled now, so the next lobby you click won't be saved. Enable it in the Mod Loader." }
+    }
 
     $newText = [ordered]@{ WorkshopItems = $newWs; LocalItems = $newLocal } | ConvertTo-Json -Compress -Depth 5
 
