@@ -24,7 +24,7 @@ Every pack is a single `.cmd` file: the code is at the top, its mod list is at t
 | U | Use | Enable only this pack's mods |
 | S | Stack | Add this pack's mods to the ones enabled now |
 | O | Overwrite | Save the mods enabled now as a pack (Enter = overwrite this pack) |
-| P | Preset Update | Rebuild the other packs in the same folder with this file's (newer) code, keeping their mod lists. Also tells you if a newer version is on GitHub (it never downloads anything itself) |
+| P | Preset Update | Rebuild the other packs in the same folder with this file's (newer) code, keeping their mod lists |
 | R | Rip | Enable exactly the Host Enforced mods of the last multiplayer lobby you clicked in VTOL VR (needs the mod **Mod Loader Queue Fix** 1.4.0+, which saves that list when you click a lobby). It turns off your other mods (save them first with Overwrite) and asks before any download; the host is a stranger, so only download mods you trust |
 | G | Generate | Save this pack's mod list as one line of text (`<name>.txt` + clipboard) to share |
 | I | Import | Paste a shared mod list line: replaces this pack's list (from `NewModloaderPreset` it makes a new pack) |
@@ -36,6 +36,8 @@ When you Use a pack, it also:
 - downloads their dependencies too (left unticked, the Mod Loader loads them automatically),
 - offers to update installed mods that have a newer Workshop version,
 - shows an error for local mods you don't have, or Workshop items that are removed, private, or friends-only from someone who is not your friend.
+
+Every run checks GitHub for a newer version of this tool and shows one red line if there is one. It never downloads anything itself.
 
 ## Sharing a mod list as text (safest)
 1. Run your pack and press **G**. You get one line like `VTMP1: 3265689427 3311107928 ...`
