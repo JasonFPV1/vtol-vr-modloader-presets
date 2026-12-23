@@ -25,6 +25,8 @@ exit /b
 #               Only numbers are taken from the text, nothing in it can run. Neither touches Steam or the Mod Loader.
 #   Rip       = enable exactly the mods of the last multiplayer lobby you clicked in VTOL VR. Needs the mod
 #               "Mod Loader Queue Fix" (1.4.0+), which saves that lobby's mod list when you click a lobby.
+#               The list holds the host's Host Enforced mods, plus (if the host runs Queue Fix 1.6.0+) all its
+#               other Workshop mods not tagged Client Side, so mis-tagged aircraft and maps come along too.
 #   Overwrite = save the mods ticked right now into a pack file (<name>.cmd next to this one;
 #               press Enter at the name question to overwrite THIS file; NewModloaderPreset.cmd
 #               itself is never overwritten, it always makes a new pack).
@@ -74,7 +76,7 @@ function Good($msg) { Write-Host $msg -ForegroundColor Green }
 function Head($msg) { Write-Host $msg -ForegroundColor Cyan }
 function Note($msg) { Write-Host $msg -ForegroundColor Yellow }
 
-$PresetVersion = "1.3.3"
+$PresetVersion = "1.3.4"
 if ($Host.UI.SupportsVirtualTerminal) { Write-Host ([char]27 + "[38;2;255;140;0mMod list: $SelfName" + [char]27 + "[0m") }
 else { Write-Host "Mod list: $SelfName" -ForegroundColor DarkYellow }
 $Host.UI.RawUI.WindowTitle = "Mod list: $SelfName"
@@ -333,8 +335,8 @@ if ($Action -eq "rip") {
     Head ("Last lobby clicked: '{0}', {1:yyyy-MM-dd HH:mm} ({2})" -f $ripName, $ripWhen.ToLocalTime(), $(if ($ripAge.TotalHours -lt 1) { "{0:N0} min ago" -f $ripAge.TotalMinutes } else { "{0:N1} hours ago" -f $ripAge.TotalHours }))
     if ($rm.Groups[3].Value -eq "false") { Fail "That lobby's host sent no mod list (its Mod Loader is too old or it is not a modded lobby). Nothing was changed." }
     if ($ripAge.TotalHours -gt 24) { Note "This list is more than a day old: the host may have changed mods since. Click the lobby again for a fresh list." }
-    if ($ripIds.Count) { Info ("It needs {0} Host Enforced Workshop mod(s); they are listed below once Steam is checked." -f $ripIds.Count) }
-    else { Info "It needs no Host Enforced mods: R will turn off your mods except Mod Loader Queue Fix." }
+    if ($ripIds.Count) { Info ("The host runs {0} Workshop mod(s) to copy; they are listed below once Steam is checked." -f $ripIds.Count) }
+    else { Info "The host shared no mods to copy: R will turn off your mods except Mod Loader Queue Fix." }
     Note "R turns off every other mod you have enabled (save them first with Overwrite if you want them back later)."
     Note "These mods were chosen by the lobby's host, a stranger: only download mods you trust."
     $Rip = $true

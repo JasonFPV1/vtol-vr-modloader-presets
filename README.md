@@ -25,7 +25,7 @@ Every pack is a single `.cmd` file: the code is at the top, its mod list is at t
 | S | Stack | Add this pack's mods to the ones enabled now |
 | O | Overwrite | Save the mods enabled now as a pack (Enter = overwrite this pack) |
 | P | Preset Update | Rebuild the other packs in the same folder with this file's (newer) code, keeping their mod lists |
-| R | Rip | Enable exactly the Host Enforced mods of the last multiplayer lobby you clicked in VTOL VR (needs the mod **Mod Loader Queue Fix** 1.4.0+, which saves that list when you click a lobby). It turns off your other mods (save them first with Overwrite) and asks before any download; the host is a stranger, so only download mods you trust |
+| R | Rip | Enable exactly the mods of the last multiplayer lobby you clicked in VTOL VR (needs the mod **Mod Loader Queue Fix** 1.4.0+, which saves that list when you click a lobby). The list has the host's Host Enforced mods; if the host also runs Queue Fix 1.6.0+, it has all their other Workshop mods not tagged Client Side too, so mis-tagged aircraft and maps are included. It turns off your other mods (save them first with Overwrite) and asks before any download; the host is a stranger, so only download mods you trust |
 | G | Generate | Save this pack's mod list as one line of text (`<name>.txt` + clipboard) to share |
 | I | Import | Paste a shared mod list line: replaces this pack's list (from `NewModloaderPreset` it makes a new pack) |
 
